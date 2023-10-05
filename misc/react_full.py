@@ -1,5 +1,10 @@
 import dolfin as df
 import os
+import numpy as np
+
+mpi_comm = df.MPI.comm_world
+mpi_rank = mpi_comm.Get_rank()
+
 
 class Top(df.SubDomain):
     def __init__(self, Lz):
@@ -15,16 +20,32 @@ class Btm(df.SubDomain):
 
 if __name__ == "__main__":
     Nz = 100
-    Lz = 1.0  # unit
-    D = 1.0
+    L = 1e-2 # m unit
+    D = 2e-9 # m2/s
     dt = 0.1
-    T = 1.0
-    eps = 0.1
-    K1 = 2.1
-    K2 = 1.2
-    c_top = [1.0, 1.0, 1.0, 1.0, 1.0]
+    T = 1000.0 # s
+    eps = 0.01
+
+    c0 = 1e-7 # mol/L, numerical scaling parameter
+
+    cname_ = [r"$O_2$", r"$OH^-$", r"$CO_3^{2-}$", r"$HCO_3^-$", r"$H_2CO_3$"]
+
+    c_inf_in = np.array(
+        [2.031e-5, # O2
+         6.570e-7, # 10**-7.3, # OH^-
+         4.847e-5, #1.115e-5, # CO3^2-
+         1.170e-2, #2.060e-2, # HCO3^-
+         3.661e-4 #, 6.760e-3  # H2CO3
+         ])  # mol/L
+
+    # K_ = [10**-4.6693, 10**-8.6474] # [2.141e-5, 2.252e-9] # mol/L
+    # Setting equilibrium constants to ensure that far-field concentrations are consistent
+    K_in = np.array([c_inf_in[3]*c_inf_in[1]/c_inf_in[2], c_inf_in[1]*c_inf_in[4]/c_inf_in[3]])
+    K_ = K_in/c0
+    c_inf_ = c_inf_in / c0
 
     mesh = df.UnitIntervalMesh(Nz)
+    mesh.coordinates()[:] *= L
     scalar_el = df.FiniteElement("CG", mesh.ufl_cell(), 1)
     mixed_el = df.MixedElement([scalar_el,]*5)
     W = df.FunctionSpace(mesh, mixed_el)
@@ -36,10 +57,10 @@ if __name__ == "__main__":
     c = df.TrialFunction(W)
     eta = df.TestFunction(W)
 
-    P = 1./eps * (K1 * c_[3] - c_[1]*c_[4])
-    Q = 1./eps * (K2 * c_[2] - c_[1]*c_[3])
+    Q = 1./eps * (K_[0] * c_[2] - c_[1]*c_[3])
+    P = 1./eps * (K_[1] * c_[3] - c_[1]*c_[4])
 
-    top = Top(Lz)
+    top = Top(L)
     btm = Btm()
     subd = df.MeshFunction("size_t", mesh, mesh.topology().dim()-1)
     subd.set_all(0)
@@ -64,14 +85,14 @@ if __name__ == "__main__":
 
     J = df.derivative(F, u=c_, du=c)
 
-    bcs_top = [df.DirichletBC(W.sub(i), df.Constant(ci_top), subd, 1) for i, ci_top in enumerate(c_top)]
+    bcs_top = [df.DirichletBC(W.sub(i), df.Constant(ci), subd, 1) for i, ci in enumerate(c_inf_)]
     bcs_btm = [df.DirichletBC(W.sub(0), df.Constant(0.), subd, 2)]
     bcs = [*bcs_btm, *bcs_top]
 
     prob = df.NonlinearVariationalProblem(F, c_, bcs, J=J)
     sol = df.NonlinearVariationalSolver(prob)
 
-    c_.interpolate(df.Expression(["{}".format(ci_top) for ci_top in c_top], degree=2))
+    c_.interpolate(df.Expression(["{}".format(ci_top) for ci_top in c_inf_], degree=2))
     c_1.vector()[:] = c_.vector()[:]
 
     xdmff = df.XDMFFile(mesh.mpi_comm(), os.path.join("c.xdmf"))
@@ -79,20 +100,26 @@ if __name__ == "__main__":
     xdmff.parameters["rewrite_function_mesh"] = False
     xdmff.parameters["flush_output"] = True
 
-    cname = ["a", "b", "c", "d", "e"]
+    cname = ["c1", "c2", "c3", "c4", "c5"]
 
     t = 0
     C_ = c_.split(deepcopy=True)
     for i in range(5):
+        C_[i].rename(cname[i], cname[i])
         xdmff.write(C_[i], t)
 
+    it = 0
     while t < T:
         t += dt
+        it += 1
         sol.solve()
 
-        C_ = c_.split(deepcopy=True)
-        for i in range(5):
-            #C_[i].rename(cname[i], "tmp")
-            xdmff.write(C_[i], t)
+        if it % 10 == 0:
+            if mpi_rank == 0:
+                print("t = {}".format(t))
+            C_ = c_.split(deepcopy=True)
+            for i in range(5):
+                C_[i].rename(cname[i], cname[i])
+                xdmff.write(C_[i], t)
 
         c_1.assign(c_)

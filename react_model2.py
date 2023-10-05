@@ -56,7 +56,7 @@ def consistency_check(c_inf_in, K_, c0):
 
 
 if  __name__ == "__main__":
-    D = 1e-9
+    D = 2e-9
     c0 = 1e-7 # mol/L, numerical scaling parameter
     Nz = 1000 # Resolution along z
 
