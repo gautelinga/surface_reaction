@@ -9,21 +9,19 @@ def compute_secondary_species(c_, K_):
     else:
         c__ = c_
     c__[3, :] = K_[0] * c__[2, :] / c__[1, :]
-    c__[4, :] = K_[0] * K_[1] * c__[2, :] / c__[1, :]**2
     if is1d:
         c_[:] = c__.flatten()
     else:
         c__[:, :] = c_[:, :]
 
 def compute_conserved_species(c_, u_):
-    u_[0, :] = c_[1, :] + c_[2, :] - c_[4, :] + 2*c_[0, :]
-    u_[1, :] = c_[1, :] + 2*c_[2, :] + c_[3, :] + 2*c_[0, :]
+    u_[0, :] = c_[1, :] + c_[2, :] + 2*c_[0, :]
+    u_[1, :] = c_[1, :] - c_[3, :] + 2*c_[0, :]
 
 def poly_coeff(c0i, ui_, K_):
     coeff = [1,
-        K_[0] + 2*c0i + ui_[1] - 2*ui_[0],
-        K_[0]*(K_[1] + 2*c0i - ui_[0]),
-        (2*c0i - ui_[1])*K_[0]*K_[1]]
+             2 * c0i - ui_[1] + K_[0],
+             K_[0]*(2 * c0i - ui_[0])]
     return coeff
 
 def compute_primary_species(c_, u_, K_):
@@ -31,31 +29,33 @@ def compute_primary_species(c_, u_, K_):
         coeff = poly_coeff(c_[0, i], u_[:, i], K_)
         c1i_ = np.roots(coeff)
         for c1i in c1i_[c1i_ >= 0]:
-            c2i = (u_[1, i] - c1i - 2*c_[0, i])/(2*c1i + K_[0]) * c1i
-            if c2i >= 0:
-                c_[1, i] = c1i
-                c_[2, i] = c2i
+            c2i = u_[0, i] - 2 * c_[0, i] - c1i
+            c_[1, i] = c1i
+            c_[2, i] = c2i
 
 def poly_check(ci_, ui_, K_):
-    coeff = poly_coeff(ci_[0], ui_[:], K_)
+    coeff = poly_coeff(ci_[0], ui_, K_)
     poly = np.poly1d(coeff)
-    assert (abs(poly(ci_[1])) < 1e-7)
+    res = abs(poly(ci_[1]))
+    #print(ci_[0], ci_[1])
+    assert (res < 1e-7)
 
 
 if  __name__ == "__main__":
     c0 = 1e-7
     Nz = 100
 
-    cname_ = [r"$O_2$", r"$OH^-$", r"$CO_3^{2-}$", r"$HCO_3^-$", r"$H_2CO_3$"]
+    cname_ = [r"$O_2$", r"$OH^-$", r"$CO_3^{2-}$", r"$HCO_3^-$"]
 
-    c_inf_in = np.array([2.031e-5, 10**-7.3, 1.115e-5, 2.060e-2, 6.760e-3])  # mol/L
+    c_inf_in = np.array([2.031e-5, 10**-7.3, 1.115e-5, 2.060e-2])  # mol/L
+    
     # K_ = [10**-4.6693, 10**-8.6474] # [2.141e-5, 2.252e-9] # mol/L
     # Setting equilibrium constants to ensure that far-field concentrations are consistent
-    K_in = np.array([c_inf_in[3]*c_inf_in[1]/c_inf_in[2], c_inf_in[1]*c_inf_in[4]/c_inf_in[3]])
+    K_in = np.array([c_inf_in[3]*c_inf_in[1]/c_inf_in[2]])
 
     c_inf = c_inf_in/c0
     K_ = K_in/c0
-    print(c_inf)
+    #print(c_inf)
 
     compute_secondary_species(c_inf, K_)
 
@@ -80,17 +80,21 @@ if  __name__ == "__main__":
     c_[0, :] = c_inf[0] * erf(xi/2)
 
     compute_primary_species(c_, u_, K_)
+
     compute_secondary_species(c_, K_)
 
     for i in range(Nz):
         poly_check(c_[:, i], u_[:, i], K_)
 
-    fig, ax = plt.subplots(1, 1)
-    for i in range(5):
-        ax.plot(xi, c_[i, :]/c_inf[i], label="$c_{}$ [{}]".format(i+1, cname_[i]))
+    fig, ax = plt.subplots(1, 2)
+    for i in range(len(c_inf_in)):
+        ax[0].plot(xi, c_[i, :]/c_inf[i], label="$c_{}$ [{}]".format(i+1, cname_[i]))
     #ax.plot(xi, u_[0, :])
     #ax.plot(xi, u_[1, :])
-    ax.set_xlabel(r"$z/\sqrt{t}$")
-    ax.set_ylabel(r"$c_i / c_i^\infty$")
-    plt.legend()
+    for axi in ax:
+        axi.set_xlabel(r"$z/\sqrt{t}$")
+    ax[0].set_ylabel(r"$c_i / c_i^\infty$")
+    ax[1].plot(xi, 14 + np.log10(c0 * c_[1, :]))
+    ax[1].set_ylabel(r"$pH$")
+    ax[0].legend()
     plt.show()

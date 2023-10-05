@@ -1,44 +1,39 @@
+import matplotlib.pyplot as plt
 import numpy as np
 from scipy.special import erf
-import matplotlib.pyplot as plt
 
-def compute_conserved_species(c_, u_):
-    u_[0, :] = 2*c_[0, :] + c_[1, :]
+def conc_OH(z, t, D_a, D_b, a_0, b_0):
+   kappa = D_b/D_a
+   return 2*kappa**1.5*a_0 * (1 - erf(z / (2*np.sqrt(D_b*t+1e-23)))) + b_0
 
-def compute_primary_species(c_, u_):
-    c_[1, :] = u_[0, :] - 2 * c_[0, :]
+if __name__ == "__main__":
+   D_b = 5e-9 # m^2/s
+   D_a = 2e-9 # m^2/s
+   a_0 = 2e-5 # mol/L
+   b_0 = 1e-7 # mol/L
 
-if  __name__ == "__main__":
-    c0 = 1e-7
-    Nz = 100
+   z = np.linspace(0, 1e-2, 1000) # m
+   t = np.linspace(0, 1e3, 1000) # s
 
-    cname_ = [r"$O_2$", r"$OH^-$"]
+   Z, T = np.meshgrid(z, t)
 
-    c_inf_in = np.array([2.031e-5, 10**-7.3])  # mol/L
+   pH = 14 + np.log10(conc_OH(Z, T, D_a, D_b, a_0, b_0))
 
-    c_inf = c_inf_in/c0
+   pHmaxi = np.ceil(pH.max())
+   pHmini = np.floor(pH.min())
 
-    xi = np.linspace(0., 10., Nz)
-    
-    c_ = np.zeros((len(c_inf), Nz))
-    for i, ci_inf in enumerate(c_inf):
-        c_[i, :] = ci_inf
-    
-    u_ = np.zeros((1, Nz))
-    compute_conserved_species(c_, u_)
+   pHlevels = np.linspace(pHmini, pHmaxi, 4*int(pHmaxi-pHmini)+1)
 
-    c_[0, :] = c_inf[0] * erf(xi/2)
+   fig, ax = plt.subplots(1, 1, figsize=(5, 3))
+   c = ax.contourf(T, Z/1e-3, pH, levels=pHlevels)
+   cb = fig.colorbar(c)
+   # ax.loglog()
+   #ax.semilogy()
+   ax.set_xlabel(r"$t$ [s]")
+   ax.set_ylabel(r"$z$ [mm]")
+   cb.ax.set_ylabel(r"pH")
 
-    compute_primary_species(c_, u_)
+   fig.tight_layout()
+   fig.savefig("spacetime_model1.pdf")
 
-    fig, ax = plt.subplots(1, 2)
-    
-    ax[0].plot(xi, c_[0, :]/c_inf[0], label="$c_{}$ [{}]".format(1, cname_[0]))
-    ax[0].set_ylabel(r"$c_i / c_i^\infty$")
-    for axi in ax:
-        axi.set_xlabel(r"$z/\sqrt{t}$")
-    ax[1].plot(xi, 14 + np.log10(c0 * c_[1, :]))
-    ax[1].set_ylabel(r"$pH$")
-    #ax[1].semilogy()
-    ax[0].legend()
-    plt.show()
+   plt.show()
