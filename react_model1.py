@@ -4,7 +4,7 @@ from scipy.special import erf
 
 def conc_OH(z, t, D_a, D_b, a_0, b_0):
    kappa = D_b/D_a
-   return 2*kappa**1.5*a_0 * (1 - erf(z / (2*np.sqrt(D_b*t+1e-23)))) + b_0
+   return 2*kappa**-0.5*a_0 * (1 - erf(z / (2*np.sqrt(D_b*t+1e-23)))) + b_0
 
 if __name__ == "__main__":
    D_b = 5e-9 # m^2/s

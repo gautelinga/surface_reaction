@@ -37,7 +37,7 @@ if __name__ == "__main__":
     T = 1000.0 # s
     eps = 0.01
 
-    foldername = [""]
+    foldername = ["_results"]
 
     cname_ = [r"$O_2$", r"$OH^-$", r"$CO_3^{2-}$", r"$HCO_3^-$", r"$H_2CO_3$"]
 

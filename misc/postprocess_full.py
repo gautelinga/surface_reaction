@@ -98,6 +98,7 @@ if __name__ == "__main__":
         ax[i].set_ylabel(r"$z$ [mm]")
 
     fig.set_tight_layout(True)
+    fig.savefig(os.path.join(tsfolder, "spacetime_panels.pdf"))
 
     fig, ax = plt.subplots(1, 1, figsize=(4, 4))
 
@@ -113,5 +114,7 @@ if __name__ == "__main__":
     ax.set_ylabel(r"$z$ [mm]")
 
     fig.set_tight_layout(True)
+    fig.savefig(os.path.join(tsfolder, "spacetime_pH.pdf"))
+
 
     plt.show()
