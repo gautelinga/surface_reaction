@@ -28,7 +28,6 @@ for L in [10, 100, 1000]:
 
     res = solve_bvp(fun, bc, x, y)
 
-
     y_plot = res.sol(x_plot)[0]
 
     ax.plot(x_plot, y_plot, label=f"L={L}")
@@ -50,5 +49,9 @@ ax.plot(x_plot, np.ones_like(x_plot), "k--", label="1")
 ax.set_xlabel(r"$\xi$")
 ax.set_ylabel(r"$g(\xi)$")
 fig.savefig("gfunc.pdf")
+
+xx = np.linspace(0, L, 10000)
+
+np.savetxt("gfunc.dat", np.vstack((xx, res.sol(xx)[0])).T, header="x g(x)")
 
 plt.show()
