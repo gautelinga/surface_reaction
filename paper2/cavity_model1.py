@@ -22,8 +22,8 @@ def bc(ya, yb):
 x_plot = np.linspace(0, L_plot, 1000000)
 
 fig, ax = plt.subplots(1, 1)
-for L in [10, 100, 1000]:
-    x = np.linspace(eps, L, 100)
+for L in [10, 100]:
+    x = np.linspace(eps, L, 800)
     y = np.zeros((2, x.size))
 
     res = solve_bvp(fun, bc, x, y)
@@ -50,8 +50,8 @@ ax.set_xlabel(r"$\xi$")
 ax.set_ylabel(r"$g(\xi)$")
 fig.savefig("gfunc.pdf")
 
-xx = np.linspace(0, L, 10000)
+#xx = np.linspace(0, L, 100000)
 
-np.savetxt("gfunc.dat", np.vstack((xx, res.sol(xx)[0])).T, header="x g(x)")
+np.savetxt("gfunc.dat", np.vstack((x_plot, y_plot)).T, header="x g(x)")
 
 plt.show()
